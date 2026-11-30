@@ -214,7 +214,7 @@ only, and absent for the rest of CNS.
   true before commit `520d20d`. The key tests are the `test_with_a_key_*` and
   `test_without_a_key_*` cases in `tests/test_admission.py`.
 
-CNS is pinned to the tag `v4.3.0` (`pyproject.toml`), whose wheel ships
+CNS is pinned to the tag `v4.4.0` (`pyproject.toml`), whose wheel ships
 `cns_composition` beside `cns`.
 
 ## Setup
