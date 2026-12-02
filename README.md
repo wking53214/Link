@@ -231,7 +231,7 @@ pip install -e ".[dev]"
 
 - CCC: main, `d133b81` (the pin is held by `tests/test_pins.py`)
 - Triad-42: main, `e908e32`
-- CNS: tag `v4.1.0`, commit `c84ef8c`
+- CNS: tag `v4.4.0`, commit `3c33217`
 - CCCb (the `match` extra only): `8e3c779`
 
 ## Tests and maturity
