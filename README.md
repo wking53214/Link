@@ -1,7 +1,7 @@
 # link
 
-link is a small Python package (`link/admission.py` plus two optional modules,
-`link/recurrence.py` and `link/calibration.py`) that
+link is a small Python package (`link/admission.py` plus further modules under `link/`:
+`recurrence`, `calibration`, `revocation`, `door`, `memory_gate` and `grounding`) that
 carries the output of a Triad-42 review session into CNS's admission door, with
 CCC holding the record in between. Its core function is `admit_session`; `record_recurrence` and
 `reviewer_calibration` build on it (below).
@@ -243,17 +243,21 @@ admission door, not stand-ins.
 python -m pytest -q
 ```
 
-Measured 2026-11-16 in a fresh venv installed from the pins: 59 passed, 0
+Measured 2026-11-16 in a fresh venv installed from the pins (an older run; the current count is 92, see below): 59 passed, 0
 failed, 0 skipped (23 admission, 1 pins, 6 recurrence, 5 calibration, 4 revocation,
 12 door, 8 memory gate).
 
-EXECUTED 2026-11-17 at `be4aa33`, Python 3.13, in fresh environments installed from the pins: 59 passed, 0 failed, 0 skipped, both with `pip install ".[dev]"` (the way CI installs) and with the editable line under "Setup". The per-file figures above match. The same 59 pass with CCC and CCCb moved to their mains (`2379de8`, `5d27a12`), so the CCC guard change no longer breaks this suite. At the earlier commit `18ded80` the suite gives 57 (EXECUTED the same day): three admission tests were added on 2026-11-15, after the 54 measured on 2026-11-12, and two door tests on 2026-11-16. Not run: GitHub CI, Python 3.11 and 3.12 (CI's versions). `ruff check .` reports 7 findings with ruff 0.17.5; lint is not part of CI here.
+EXECUTED 2026-11-17 at `be4aa33`, Python 3.13, in fresh environments installed from the pins: 59 passed, 0 failed, 0 skipped, both with `pip install ".[dev]"` (the way CI installs) and with the editable line under "Setup". The per-file figures above match. The same 59 pass with CCC and CCCb moved to their mains (`2379de8`, `5d27a12`), so the CCC guard change no longer breaks this suite. At the earlier commit `18ded80` the suite gives 57 (EXECUTED the same day): three admission tests were added on 2026-11-15, after the 54 measured on 2026-11-12, and two door tests on 2026-11-16. Not run: GitHub CI, Python 3.11 and 3.12 (CI's versions). `ruff check .` reported 7 findings with ruff 0.17.5 on that date; on 2026-12-09 at `f5fbd15` with ruff 0.17.6 it reports 4 (the reason for the difference was not traced); lint is not part of CI here.
 
 EXECUTED 2026-11-19 at `062dbd2`, Python 3.13, a fresh environment installed from the pins with `pip install ".[dev]"`: 92 passed, 0 failed, 0 skipped. The 33 tests added since `be4aa33` are 13 grounding, 10 agent view and 10 similar wording; the other files are as above. The pins listed above did not change. Not run: CI.
 
+EXECUTED 2026-12-09 at `f5fbd15`, Python 3.13, a fresh environment installed with `pip install ".[dev]"`: 92 passed, 0 failed, 0 skipped.
+
 Limitations:
 
-- Version 0.1.0, six entry points, no CLI and no service. It runs inside the
+- Version 0.1.0, no CLI and no service. The public entry points are `admit_session`, `record_recurrence`,
+  `reviewer_calibration`, `admit_session_with_receipts`, `use_admitted`, `revoked`, `admit_items`, `record_items`,
+  `MemoryGate`, `GroundedMemory` and `AgentView`. It runs inside the
   caller's process against an in-memory or caller-supplied `CCCSystem`.
 - Admission is only as strong as CCC's record. Without `attestation_key` a
   record forged in the Triad's name is admitted
