@@ -24,6 +24,8 @@ imports CCC, and link calls that module; Triad-42 and CCC each also carry an
 optional CNS connector that loads `cns.gate` on demand (INSPECTED 2026-11-17 at
 the pins below). CNS's packages import neither of the other two.
 
+**Contents:** [What it does](#what-it-does) | [Quick start](#quick-start) | [Module map](#module-map) | [Role in STACK](#role-in-stack) | [Cross-session recurrence](#cross-session-recurrence) | [Reviewer calibration](#reviewer-calibration) | [Revocation, other sources, and agent memory](#revocation-other-sources-and-agent-memory) | [Grounded memory](#grounded-memory) | [CNS interaction and status](#cns-interaction-and-status) | [Setup](#setup) | [Pinned commits](#pinned-commits) | [Tests and maturity](#tests-and-maturity) | [Further reading](#further-reading)
+
 ## What it does
 
 `admit_session` takes a Triad-42 session and a real CCC system (a
@@ -51,6 +53,48 @@ makes the handoff stamp each record and makes CCC's lookup count only stamped
 records, so a record someone else wrote in the Triad's name is not admitted.
 Without a key the answer is as unauthenticated as the underlying records. link
 never holds or defaults a key.
+
+## Quick start
+
+After `pip install -e ".[dev]"` (see "Setup"), one review session through `admit_session` (run on 2026-12-09 at `7a03555`, Python 3.13):
+
+```python
+from ccc import CCCSystem
+from cccb import TextMatcher
+from triad42 import Label, LabeledItem, Session, Severity
+
+from link.admission import admit_session
+
+# A demo CCC system: the two flags switch CCC's guards off, so use real ones in an application.
+ccc = CCCSystem(text_matcher=TextMatcher(), private_source_markers=(),
+                allow_unguarded_writes=True, allow_unverified_humans=True)
+
+session = Session()
+review_pass = session.start_pass(LabeledItem("The billing service design.", Label.ASSUMPTION))
+shown = review_pass.add_finding("billing retries failed charges without a limit", Severity.HIGH, scope="billing")
+review_pass.add_finding("the invoice footer font is inconsistent", Severity.LOW, scope="billing")
+session.harvest(review_pass, surfaced_ids={shown.finding_id})
+
+admitted = admit_session(session, ccc)
+print([(item.candidate_id, item.text) for item in admitted])
+# [('<candidate id>', 'billing retries failed charges without a limit')]
+```
+
+Only the surfaced finding comes back. The withheld one is recorded in CCC but not offered. `link/__init__.py` exports nothing, so import each function from its module, as the Module map shows.
+
+## Module map
+
+| Module | What it gives you | Imports at load | Needs the `match` extra |
+|---|---|---|---|
+| `link.admission` | `admit_session` | `ccc`, `triad42`, `cns_composition` | No |
+| `link.recurrence` | `record_recurrence` | `ccc`, `triad42`, `link.admission` | At run time: the CCC system needs a text matcher |
+| `link.calibration` | `reviewer_calibration`, `CalibrationRow` | `ccc`, `cccb`, `triad42` | Yes, to import |
+| `link.revocation` | `admit_session_with_receipts`, `use_admitted`, `revoked` | `ccc`, `cns`, `cns_composition`, `triad42` | No |
+| `link.door` | `admit_items`, `record_items`, `SourceItem`, `UnrecordedOutput` | `ccc`, `cns_composition`, `triad42` | No |
+| `link.memory_gate` | `MemoryGate`, `RecalledClaim`, `LaunderingRefused` | `ccc` | No |
+| `link.grounding` | `GroundedMemory`, `AgentView`, `GroundedClaim` and the state names | `ccc` | Only for similar-wording checks |
+
+What happens when a library is missing: `ccc`, `triad42` and `cns` are installed with link, so a normal install has them. Without the `match` extra, `import link.calibration` raises `ModuleNotFoundError` (checked 2026-12-09 by blocking `cccb`; the other six modules still import), and `GroundedMemory` raises `ImportError` when similar-wording checks are on and the matcher is missing; `flag_similar=False` goes without. Refusals at the exits are exceptions, listed under "Authority matrix".
 
 ## Role in STACK
 
@@ -272,3 +316,8 @@ Limitations:
 - `reviewer_calibration` rebuilds a matcher per finding, so it suits small
   stores, and it sees only repeats that read as similar text.
 - No test asserts anything about this README.
+
+## Further reading
+
+- [docs/WHAT_LINK_CAN_DO.md](docs/WHAT_LINK_CAN_DO.md): what Link can do beyond `admit_session`, in plain language, and what is unproven.
+- [examples/](examples/README.md): three runnable walkthroughs (`walkthrough.py`, `grounded_memory.py`, `read_log.py`). They are not part of the test suite.

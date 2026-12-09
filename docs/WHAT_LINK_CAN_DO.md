@@ -3,7 +3,7 @@
 Link started as a small piece of glue that carries the output of one AI reviewer
 (Triad-42) into a gatekeeper (CNS), with a record keeper (CCC) in the middle. This
 note says what else Link can now do, which parts are new, and what is still unproven.
-Written 2026-11-17 against 59 passing tests.
+Written 2026-11-17 against 59 passing tests (the suite had 92 passing on 2026-12-09).
 
 ## The idea in one sentence
 

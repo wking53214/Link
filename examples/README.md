@@ -11,3 +11,5 @@ Run from the repo root with Link and its dependencies installed:
 
 The walkthrough counts repeats by shared wording, so its three sample findings are
 worded closely on purpose. See docs/WHAT_LINK_CAN_DO.md for how this behaves on real text.
+
+Back to the [root README](../README.md).
