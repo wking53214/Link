@@ -117,6 +117,8 @@ wiring of the three libraries.
 
 **Authority matrix.** Mostly wiring, with a few rules of its own. The admission decision and the record belong to `cns_composition` and CCC. link's own rules are the ones under "Owns" above, plus two more: the door refuses the source name `triad42`, and `MemoryGate.require_premises` accepts a claim as a premise only when a human holds it at EVIDENCE or HISTORICAL_RECORD. It enforces at its own exits only, by raising (`UnrecordedTriadOutput`, `UnrecordedOutput`, `LaunderingRefused`, `TypeError`, `ValueError`); nothing stops a caller that ignores the exception. `reviewer_calibration` evaluates the record by counting, read-only. link authenticates no one: an `attestation_key` is the caller's, and link passes it to Triad-42's handoff, CCC's lookup and CNS's door. It issues no permission and writes no evidence of its own beyond the records it asks CCC to hold; receipts are CNS's. **Fail behavior.** Closed: an item CCC does not hold is refused, and the retry cap belongs to the gate. Without `attestation_key` a record forged in the Triad's name is admitted (stated under Limitations).
 
+**Trust assumptions.** "Human" here means whatever the caller's `CCCSystem` accepts as human. CCC asks its `human_verifier` before every human-only operation (promotion, erasure and the rest); a system built with `allow_unverified_humans=True` has no verifier, so every human-only operation goes straight through and any caller can act as the human. The human-only rules above (premises, grounded roots, erasure) are only as strong as that configuration. Writes work the same way with `write_permission` and `allow_unguarded_writes=True`. The key, when there is one, is the caller's. The Quick start, the examples and nearly all of the tests build CCC with both flags on (see "Tests and maturity").
+
 **Does not own.** Whether a candidate is true or any good (Triad-42's review is
 advisory and link does not judge it). What CCC holds, who originated it, and
 erasure (CCC). The gate, its outcomes and the retry cap (`cns_composition`, on
@@ -159,7 +161,8 @@ not as a spine stage.
 then records each admitted FINDING in CCC's recurrence ladder
 (`record_external_finding`). Triad's 1/2/3 rule only counts inside one session;
 this lets independent sessions add up. Three differently worded sightings of the
-same problem become a PATTERN that CCC flags for human review
+same problem that still share at least half their significant words (CCCb's
+`RECURRENCE_THRESHOLD = 0.5`) become a PATTERN that CCC flags for human review
 (`ccc_system.recurring_groups()`). MANDATE stays human-only.
 
 - Erased and withheld findings never reach the ladder. Running a session twice
@@ -210,7 +213,8 @@ it only sees repeats worded similarly, and same-session repeats do not count.
 was built on when it is written (`note(text, model_id=..., supports=[...])`), and a note can
 only be built on something that still stands. Each note is GROUNDED (every note under it ends in a
 claim a person still holds), FLOATING (something under it is a machine note no person is behind),
-or ORPHANED (something under it was erased, redacted, rejected or superseded). Only a person can
+or ORPHANED (something under it was erased, redacted, rejected or superseded); a fourth state, AT_RISK,
+comes from the agent view below. Only a person, as the caller's CCC defines one (see "Trust assumptions"), can
 make a root, so a machine cannot ground its own notes. `impact(claim_id)` shows a person every note
 whose state would change if they retracted that claim, before they do it, and writes nothing.
 `require_grounded` re-checks the record and refuses anything not GROUNDED now.
@@ -259,7 +263,8 @@ only, and absent for the rest of CNS.
   `test_without_a_key_*` cases in `tests/test_admission.py`.
 
 CNS is pinned to the tag `v4.4.0` (`pyproject.toml`), whose wheel ships
-`cns_composition` beside `cns`.
+`cns_composition` beside `cns`. A tag can be moved, unlike a commit; on
+2026-12-10 `v4.4.0` resolved to `3c33217`.
 
 ## Setup
 
@@ -281,7 +286,15 @@ pip install -e ".[dev]"
 ## Tests and maturity
 
 The tests run against the real CCC and Triad-42 packages and the real CNS
-admission door, not stand-ins.
+admission door, not stand-ins. Every CCC system the tests build is built with
+`allow_unguarded_writes=True, allow_unverified_humans=True` (CCC's write and
+human checks off), except the one in
+`test_a_session_is_admitted_on_a_ccc_built_with_a_real_permission_and_verifier`
+(`tests/test_admission.py`).
+
+GitHub CI (`.github/workflows/tests.yml`: `pip install ".[dev]"`, then `pytest -q`
+on Python 3.11 and 3.12) runs on every push. Run 48410963627 at `a48734a`
+(2026-12-09), with CNS at `v4.4.0`, passed: 92 passed on both versions.
 
 ```
 python -m pytest -q
@@ -291,9 +304,9 @@ Measured 2026-11-16 in a fresh venv installed from the pins (an older run; the c
 failed, 0 skipped (23 admission, 1 pins, 6 recurrence, 5 calibration, 4 revocation,
 12 door, 8 memory gate).
 
-EXECUTED 2026-11-17 at `be4aa33`, Python 3.13, in fresh environments installed from the pins: 59 passed, 0 failed, 0 skipped, both with `pip install ".[dev]"` (the way CI installs) and with the editable line under "Setup". The per-file figures above match. The same 59 pass with CCC and CCCb moved to their mains (`2379de8`, `5d27a12`), so the CCC guard change no longer breaks this suite. At the earlier commit `18ded80` the suite gives 57 (EXECUTED the same day): three admission tests were added on 2026-11-15, after the 54 measured on 2026-11-12, and two door tests on 2026-11-16. Not run: GitHub CI, Python 3.11 and 3.12 (CI's versions). `ruff check .` reported 7 findings with ruff 0.17.5 on that date; on 2026-12-09 at `f5fbd15` with ruff 0.17.6 it reports 4 (the reason for the difference was not traced); lint is not part of CI here.
+EXECUTED 2026-11-17 at `be4aa33`, Python 3.13, in fresh environments installed from the pins: 59 passed, 0 failed, 0 skipped, both with `pip install ".[dev]"` (the way CI installs) and with the editable line under "Setup". The per-file figures above match. The same 59 pass with CCC and CCCb moved to their mains (`2379de8`, `5d27a12`), so the CCC guard change no longer breaks this suite. At the earlier commit `18ded80` the suite gives 57 (EXECUTED the same day): three admission tests were added on 2026-11-15, after the 54 measured on 2026-11-12, and two door tests on 2026-11-16. GitHub CI run 43786967733 at `be4aa33` also gave 59 passed on Python 3.11 and 3.12. `ruff check .` reported 7 findings with ruff 0.17.5 on that date; on 2026-12-09 at `f5fbd15` with ruff 0.17.6 it reports 4 (the reason for the difference was not traced); lint is not part of CI here.
 
-EXECUTED 2026-11-19 at `062dbd2`, Python 3.13, a fresh environment installed from the pins with `pip install ".[dev]"`: 92 passed, 0 failed, 0 skipped. The 33 tests added since `be4aa33` are 13 grounding, 10 agent view and 10 similar wording; the other files are as above. The pins listed above did not change. Not run: CI.
+EXECUTED 2026-11-19 at `062dbd2`, Python 3.13, a fresh environment installed from the pins with `pip install ".[dev]"`: 92 passed, 0 failed, 0 skipped. The 33 tests added since `be4aa33` are 13 grounding, 10 agent view and 10 similar wording; the other files are as above. CNS was then pinned to the tag `v4.1.0` (`git show 062dbd2:pyproject.toml`); the other pins were as listed above. GitHub CI run 44395878374 at `062dbd2` also gave 92 passed on Python 3.11 and 3.12.
 
 EXECUTED 2026-12-09 at `f5fbd15`, Python 3.13, a fresh environment installed with `pip install ".[dev]"`: 92 passed, 0 failed, 0 skipped.
 
@@ -310,6 +323,10 @@ Limitations:
   rotate one.
 - The retry cap and refusal rules belong to `cns_composition`, and a change
   there moves link's behaviour when the CNS pin moves.
+- Recurrence counts only sightings that share at least half their significant words.
+  The repository's own checks, REPORTED in `docs/WHAT_LINK_CAN_DO.md`, found that natural
+  rewordings of one problem did not link and that the matcher linked 11.8% of real
+  duplicate bug-report pairs; treat the recurrence ladder as unproven on real wording.
 - Recurrence counts differently worded sightings. Two sessions given the same
   input by the same reviewer can echo each other in new words and still count as
   independent; link has no notion of independent input.
