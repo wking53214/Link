@@ -117,7 +117,7 @@ wiring of the three libraries.
 
 **Authority matrix.** Mostly wiring, with a few rules of its own. The admission decision and the record belong to `cns_composition` and CCC. link's own rules are the ones under "Owns" above, plus two more: the door refuses the source name `triad42`, and `MemoryGate.require_premises` accepts a claim as a premise only when a human holds it at EVIDENCE or HISTORICAL_RECORD. It enforces at its own exits only, by raising (`UnrecordedTriadOutput`, `UnrecordedOutput`, `LaunderingRefused`, `TypeError`, `ValueError`); nothing stops a caller that ignores the exception. `reviewer_calibration` evaluates the record by counting, read-only. link authenticates no one: an `attestation_key` is the caller's, and link passes it to Triad-42's handoff, CCC's lookup and CNS's door. It issues no permission and writes no evidence of its own beyond the records it asks CCC to hold; receipts are CNS's. **Fail behavior.** Closed: an item CCC does not hold is refused, and the retry cap belongs to the gate. Without `attestation_key` a record forged in the Triad's name is admitted (stated under Limitations).
 
-**Trust assumptions.** "Human" here means whatever the caller's `CCCSystem` accepts as human. CCC asks its `human_verifier` before every human-only operation (promotion, erasure and the rest); a system built with `allow_unverified_humans=True` has no verifier, so every human-only operation goes straight through and any caller can act as the human. The human-only rules above (premises, grounded roots, erasure) are only as strong as that configuration. Writes work the same way with `write_permission` and `allow_unguarded_writes=True`. The key, when there is one, is the caller's. The Quick start, the examples and nearly all of the tests build CCC with both flags on (see "Tests and maturity").
+**Trust assumptions.** "Human" here means whatever the caller's `CCCSystem` accepts as human. CCC asks its `human_verifier`, when one is given, before every human-only operation (promotion, erasure and the rest); a system built with no `human_verifier`, which CCC allows only with `allow_unverified_humans=True`, lets every human-only operation go straight through, so any caller can act as the human. The human-only rules above (premises, grounded roots, erasure) are only as strong as that configuration. Writes work the same way with `write_permission` and `allow_unguarded_writes=True`. The key, when there is one, is the caller's. The Quick start, the examples and nearly all of the tests build CCC with both flags on (see "Tests and maturity").
 
 **Does not own.** Whether a candidate is true or any good (Triad-42's review is
 advisory and link does not judge it). What CCC holds, who originated it, and
@@ -161,8 +161,8 @@ not as a spine stage.
 then records each admitted FINDING in CCC's recurrence ladder
 (`record_external_finding`). Triad's 1/2/3 rule only counts inside one session;
 this lets independent sessions add up. Three differently worded sightings of the
-same problem that still share at least half their significant words (CCCb's
-`RECURRENCE_THRESHOLD = 0.5`) become a PATTERN that CCC flags for human review
+same problem whose significant words still overlap by at least half (Jaccard
+similarity of at least CCCb's `RECURRENCE_THRESHOLD = 0.5`) become a PATTERN that CCC flags for human review
 (`ccc_system.recurring_groups()`). MANDATE stays human-only.
 
 - Erased and withheld findings never reach the ladder. Running a session twice
@@ -323,7 +323,7 @@ Limitations:
   rotate one.
 - The retry cap and refusal rules belong to `cns_composition`, and a change
   there moves link's behaviour when the CNS pin moves.
-- Recurrence counts only sightings that share at least half their significant words.
+- Recurrence counts only sightings whose significant words overlap by at least half (Jaccard 0.5).
   The repository's own checks, REPORTED in `docs/WHAT_LINK_CAN_DO.md`, found that natural
   rewordings of one problem did not link and that the matcher linked 11.8% of real
   duplicate bug-report pairs; treat the recurrence ladder as unproven on real wording.
