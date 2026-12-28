@@ -113,3 +113,24 @@ def test_a_resubmission_guard_can_be_supplied():
     from cns_composition.resubmission import ResubmissionGuard
 
     assert admit_items("scanner", [A, B], CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True), guard=ResubmissionGuard()) == [A, B]
+
+
+def test_an_item_ccc_refuses_as_removed_text_is_refused_at_the_door_and_not_recorded(monkeypatch):
+    """A stand-in for CCC's refusal, so this holds under the pinned CCC, which does not have it yet."""
+    import ccc.errors
+
+    class Refused(Exception):
+        pass
+
+    monkeypatch.setattr(ccc.errors, "ErasedContentRefused", Refused, raising=False)
+    system = CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)
+
+    def refusing(text, **kwargs):
+        raise Refused()
+
+    monkeypatch.setattr(system, "ingest", refusing)
+    with pytest.warns(UserWarning, match="a1"), pytest.raises(UnrecordedOutput) as info:
+        admit_items("scanner", [A], system)
+
+    assert info.value.status == "absent"
+    assert not system.store.artifacts

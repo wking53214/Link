@@ -20,9 +20,11 @@ its identity.
 
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass
 
 from ccc import Actor, CCCSystem, EpistemicStatus
+from ccc import errors as ccc_errors
 from ccc.record_status import MachineRecords, attest
 from triad42.ccc_handoff import SOURCE_TAG as TRIAD_SOURCE
 
@@ -61,6 +63,12 @@ class UnrecordedOutput(RuntimeError):
         self.status = status
 
 
+def _removed_text_refusal() -> tuple:
+    """CCC's refusal of removed text, if this CCC has one. An empty tuple catches nothing."""
+    refusal = getattr(ccc_errors, "ErasedContentRefused", None)
+    return (refusal,) if refusal is not None else ()
+
+
 def _checked(source: str, ccc_system) -> None:
     if not isinstance(source, str) or not source.strip():
         raise ValueError("a source needs a name")
@@ -73,7 +81,8 @@ def _checked(source: str, ccc_system) -> None:
 def record_items(source, items, ccc_system, *, attestation_key=None):
     """Record every item (surfaced and withheld) in CCC under the source's machine identity.
 
-    Idempotent: an item already held in any state, erased included, is not recorded again.
+    Idempotent: an item already held in any state, erased included, is not recorded again. An item CCC refuses
+    because its text matches something a human removed is not recorded either; a warning names it.
     Returns candidate id to artifact id for the items recorded by this call.
     """
     _checked(source, ccc_system)
@@ -98,14 +107,19 @@ def record_items(source, items, ccc_system, *, attestation_key=None):
         if attestation_key is not None:
             metadata["attestation"] = attest(
                 attestation_key, source=source, candidate_id=item.candidate_id, text_digest=digest)
-        artifact = ccc_system.ingest(
-            item.text,
-            actor=actor,
-            epistemic_status=EpistemicStatus.UNKNOWN,
-            topics=(source,),
-            reason=f"{source} output: advisory, machine-originated, not ratified",
-            metadata=metadata,
-        )
+        try:
+            artifact = ccc_system.ingest(
+                item.text,
+                actor=actor,
+                epistemic_status=EpistemicStatus.UNKNOWN,
+                topics=(source,),
+                reason=f"{source} output: advisory, machine-originated, not ratified",
+                metadata=metadata,
+            )
+        except _removed_text_refusal():
+            warnings.warn(f"CCC refused {source} item {item.candidate_id}: its text matches removed material; "
+                          "not recorded", stacklevel=2)
+            continue
         held.add(item.candidate_id)
         recorded[item.candidate_id] = artifact.artifact_id
     return recorded
