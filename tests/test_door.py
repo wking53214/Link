@@ -134,3 +134,17 @@ def test_an_item_ccc_refuses_as_removed_text_is_refused_at_the_door_and_not_reco
 
     assert info.value.status == "absent"
     assert not system.store.artifacts
+
+
+@pytest.mark.parametrize("text", [A.text, A.text + " ", A.text.upper()])
+def test_erased_text_does_not_come_back_through_the_door(text):
+    """Against the pinned CCC itself, not a stand-in: no live copy is left after the refusal."""
+    system = CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)
+    admit_items("scanner", [A], system)
+    (artifact,) = system.store.artifacts.values()
+    system.erase(artifact.artifact_id, actor=Actor.human(), reason="withdrawn", authorization_basis="test")
+
+    with pytest.warns(UserWarning, match="new-id"), pytest.raises(UnrecordedOutput):
+        admit_items("scanner", [SourceItem("new-id", text)], system)
+
+    assert [a.content for a in system.store.artifacts.values() if a.content is not None] == []
