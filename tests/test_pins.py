@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 # The CCC commit the runtime dependency installs. Moving it is a reviewed change.
-EXPECTED_CCC_PIN = "d133b812882f0849301f5803c245aa690d13ab75"
+EXPECTED_CCC_PIN = "e5deacb12230d094d31773991c4fe6315cf141fc"
 
 
 def test_ccc_is_pinned_to_the_reviewed_commit():

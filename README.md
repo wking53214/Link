@@ -278,8 +278,8 @@ pip install -e ".[dev]"
 
 ## Pinned commits
 
-- CCC: main, `d133b81` (the pin is held by `tests/test_pins.py`)
-- Triad-42: main, `e908e32`
+- CCC: main, `e5deacb` (the pin is held by `tests/test_pins.py`)
+- Triad-42: main, `7a5618d`
 - CNS: tag `v4.5.1`, commit `37e336a`
 - CCCb (the `match` extra only): `8e3c779`
 
