@@ -26,12 +26,11 @@ from dataclasses import dataclass
 from ccc import Actor, CCCSystem, EpistemicStatus
 from ccc import errors as ccc_errors
 from ccc.record_status import MachineRecords, attest
-from triad42.ccc_handoff import SOURCE_TAG as TRIAD_SOURCE
-
 from cns_composition.ccc_admission import TriadOutput, UnrecordedTriadOutput
 from cns_composition.ccc_admission import text_digest as _digest
 from cns_composition.resubmission import ResubmissionGuard
 from cns_composition.triad_admission import admit_candidates
+from triad42.ccc_handoff import SOURCE_TAG as TRIAD_SOURCE
 
 from link.admission import require_key
 

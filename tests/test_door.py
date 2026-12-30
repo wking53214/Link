@@ -17,7 +17,7 @@ def test_surfaced_items_are_admitted_in_order_and_withheld_ones_are_recorded_but
     system = CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)
     assert admit_items("scanner", [A, W, B], system, attestation_key=KEY) == [A, B]
     assert len(system.store.artifacts) == 3
-    withheld = [a for a in system.store.artifacts.values() if a.metadata["candidate_id"] == "a3"][0]
+    withheld = next(a for a in system.store.artifacts.values() if a.metadata["candidate_id"] == "a3")
     assert withheld.metadata["surfacing_reason"] == "below the severity bar"
 
 
