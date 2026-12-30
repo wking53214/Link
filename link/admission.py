@@ -15,12 +15,11 @@ from __future__ import annotations
 
 from ccc import CCCSystem
 from ccc.record_status import MachineRecords
-from triad42.ccc_handoff import hand_off
-from triad42.retrieval import SurfacingStatus
-
 from cns_composition.ccc_admission import TriadOutput
 from cns_composition.resubmission import ResubmissionGuard
 from cns_composition.triad_admission import admit_candidates
+from triad42.ccc_handoff import hand_off
+from triad42.retrieval import SurfacingStatus
 
 __all__ = ["admit_session"]
 
