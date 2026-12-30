@@ -16,6 +16,8 @@ GOV_1 = "governance terminology escalated into grandiose theological jargon"
 GOV_2 = "grandiose theological jargon: the governance terminology escalated once again"
 QUEUE = "queue wait times exceeded the friction threshold on the billing line"
 
+KEY = b"k" * 32
+
 
 def _session(shown, withheld=()):
     session = Session()
@@ -35,9 +37,9 @@ def _system():
 
 def test_a_withheld_finding_that_a_later_session_surfaces_counts_as_recurred():
     system = _system()
-    record_recurrence(_session([QUEUE], withheld=[GOV_1]), system)
+    record_recurrence(_session([QUEUE], withheld=[GOV_1]), system, attestation_key=KEY)
     time.sleep(0.01)
-    record_recurrence(_session([GOV_2]), system)
+    record_recurrence(_session([GOV_2]), system, attestation_key=KEY)
 
     rows = reviewer_calibration(system)
     withheld, surfaced = rows[SurfacingStatus.NOT_SURFACED], rows[SurfacingStatus.SURFACED]
@@ -48,14 +50,14 @@ def test_a_withheld_finding_that_a_later_session_surfaces_counts_as_recurred():
 
 def test_the_same_session_does_not_count_as_recurrence():
     system = _system()
-    record_recurrence(_session([GOV_2], withheld=[GOV_1]), system)
+    record_recurrence(_session([GOV_2], withheld=[GOV_1]), system, attestation_key=KEY)
     assert reviewer_calibration(system)[SurfacingStatus.NOT_SURFACED].recurred == 0
 
 
 def test_a_human_promotion_and_an_erasure_are_counted():
     system = _system()
     session = _session([QUEUE], withheld=[GOV_1])
-    record_recurrence(session, system)
+    record_recurrence(session, system, attestation_key=KEY)
     by_status = {a.metadata["surfacing_status"]: a.artifact_id for a in system.store.artifacts.values()}
     system.classify(by_status["NOT_SURFACED"], EpistemicStatus.EVIDENCE, actor=Actor.human(),
                     reason="a human adopted it")
@@ -73,7 +75,7 @@ def test_an_empty_system_gives_zero_totals_and_no_rates():
 
 def test_the_ledger_writes_nothing():
     system = _system()
-    record_recurrence(_session([QUEUE], withheld=[GOV_1]), system)
+    record_recurrence(_session([QUEUE], withheld=[GOV_1]), system, attestation_key=KEY)
     before = (len(system.store.artifacts), len(system.store.discoveries))
     reviewer_calibration(system)
     assert (len(system.store.artifacts), len(system.store.discoveries)) == before

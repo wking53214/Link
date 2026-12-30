@@ -6,16 +6,21 @@ CNS admission door. Nothing is stubbed except where a test counts calls.
 
 from __future__ import annotations
 
+import inspect
+
 import pytest
 from ccc import Actor, CCCSystem
 from cns.gate import GateOutcome
 from cns_composition.ccc_admission import GATE_NAME as CCC_GATE
-from cns_composition.ccc_admission import UnrecordedTriadOutput
+from cns_composition.ccc_admission import UnrecordedTriadOutput, text_digest
 from triad42 import Label, LabeledItem, Session, Severity
 from triad42.retrieval import SurfacingStatus
 
 from link import admission
 from link.admission import admit_session
+from link.door import SourceItem, admit_items, record_items
+from link.recurrence import record_recurrence
+from link.revocation import admit_session_with_receipts, revoked, use_admitted
 
 
 def _session(*texts: str) -> Session:
@@ -31,7 +36,7 @@ def test_candidates_are_recorded_and_admitted_in_session_order():
     session = _session("first finding", "second finding")
     system = CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)
 
-    admitted = admit_session(session, system)
+    admitted = admit_session(session, system, attestation_key=KEY)
 
     expected = [c.candidate_id for c in session.candidates.all()]
     assert [a.candidate_id for a in admitted] == expected
@@ -42,9 +47,9 @@ def test_candidates_are_recorded_and_admitted_in_session_order():
 def test_running_again_admits_without_recording_twice():
     session = _session("only finding")
     system = CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)
-    admit_session(session, system)
+    admit_session(session, system, attestation_key=KEY)
 
-    admitted = admit_session(session, system)
+    admitted = admit_session(session, system, attestation_key=KEY)
 
     assert len(admitted) == 1
     assert len(system.store.artifacts) == 1
@@ -53,17 +58,17 @@ def test_running_again_admits_without_recording_twice():
 def test_held_candidates_are_not_recorded_again(monkeypatch):
     session = _session("finding")
     system = CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)
-    admit_session(session, system)
+    admit_session(session, system, attestation_key=KEY)
     calls = []
     real_hand_off = admission.hand_off
 
-    def counting_hand_off(sess, target):
+    def counting_hand_off(sess, target, **kw):
         calls.append(sess)
-        return real_hand_off(sess, target)
+        return real_hand_off(sess, target, **kw)
 
     monkeypatch.setattr(admission, "hand_off", counting_hand_off)
 
-    admit_session(session, system)
+    admit_session(session, system, attestation_key=KEY)
 
     assert len(calls) == 1
     assert len(system.store.artifacts) == 1
@@ -72,11 +77,11 @@ def test_held_candidates_are_not_recorded_again(monkeypatch):
 def test_an_unharvested_pass_is_refused_even_when_every_candidate_is_held():
     session = _session("finding")
     system = CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)
-    admit_session(session, system)
+    admit_session(session, system, attestation_key=KEY)
     session.start_pass(LabeledItem("Started, never harvested.", Label.ASSUMPTION))
 
     with pytest.raises(ValueError, match="never harvested"):
-        admit_session(session, system)
+        admit_session(session, system, attestation_key=KEY)
 
     assert len(system.store.artifacts) == 1
 
@@ -84,7 +89,7 @@ def test_an_unharvested_pass_is_refused_even_when_every_candidate_is_held():
 def test_an_erased_candidate_is_refused_and_not_brought_back():
     session = _session("withdrawn finding")
     system = CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)
-    admitted = admit_session(session, system)
+    admitted = admit_session(session, system, attestation_key=KEY)
     artifact_id = session.handed_off[admitted[0].candidate_id]
     system.erase(
         artifact_id,
@@ -94,7 +99,7 @@ def test_an_erased_candidate_is_refused_and_not_brought_back():
     )
 
     with pytest.raises(UnrecordedTriadOutput) as info:
-        admit_session(session, system)
+        admit_session(session, system, attestation_key=KEY)
 
     assert info.value.result.gate == CCC_GATE
     assert info.value.result.outcome is GateOutcome.TERMINAL_BREACH
@@ -107,7 +112,7 @@ def test_an_unharvested_pass_blocks_the_handoff_for_new_candidates():
     system = CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)
 
     with pytest.raises(ValueError, match="never harvested"):
-        admit_session(session, system)
+        admit_session(session, system, attestation_key=KEY)
 
     assert len(system.store.artifacts) == 0
 
@@ -116,7 +121,7 @@ def test_a_target_that_is_not_a_real_ccc_system_is_refused():
     session = _session("finding")
 
     with pytest.raises(TypeError, match="ccc.CCCSystem"):
-        admit_session(session, object())
+        admit_session(session, object(), attestation_key=KEY)
 
 
 def _session_with_hidden(shown: str, hidden: str) -> Session:
@@ -141,7 +146,7 @@ def test_a_candidate_the_reviewer_was_not_shown_is_not_admitted():
     review never presented."""
     session = _session_with_hidden("shown finding", "hidden finding")
 
-    admitted = admit_session(session, CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True))
+    admitted = admit_session(session, CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True), attestation_key=KEY)
 
     assert [a.text for a in admitted] == ["shown finding"]
 
@@ -150,7 +155,7 @@ def test_a_hidden_candidate_is_still_recorded_in_ccc_for_the_audit_trail():
     session = _session_with_hidden("shown finding", "hidden finding")
     system = CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)
 
-    admit_session(session, system)
+    admit_session(session, system, attestation_key=KEY)
 
     assert len(system.store.artifacts) == 2
 
@@ -162,7 +167,7 @@ def test_a_session_with_nothing_surfaced_admits_nothing_and_does_not_fail():
     rp.add_finding("hidden two", Severity.HIGH, scope="plan")
     session.harvest(rp, surfaced_ids=set())
 
-    assert admit_session(session, CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)) == []
+    assert admit_session(session, CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True), attestation_key=KEY) == []
 
 
 def test_admitted_candidates_keep_session_order_around_a_hidden_one():
@@ -173,7 +178,7 @@ def test_admitted_candidates_keep_session_order_around_a_hidden_one():
     third = rp.add_finding("third", Severity.HIGH, scope="plan").finding_id
     session.harvest(rp, surfaced_ids={first, third})
 
-    assert [a.text for a in admit_session(session, CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True))] == ["first", "third"]
+    assert [a.text for a in admit_session(session, CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True), attestation_key=KEY)] == ["first", "third"]
 
 
 def test_a_status_that_is_not_exactly_surfaced_is_never_admitted():
@@ -187,7 +192,7 @@ def test_a_status_that_is_not_exactly_surfaced_is_never_admitted():
     for candidate in session.candidates.all():
         candidate.status = FutureStatus.SOMETHING_NEW
 
-    assert admit_session(session, CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)) == []
+    assert admit_session(session, CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True), attestation_key=KEY) == []
 
 
 # ------------------------------------------------------------ a key: only the handoff's own records count
@@ -247,44 +252,61 @@ def test_with_a_key_a_forged_record_claiming_this_session_is_refused_and_nothing
 def test_with_a_key_a_session_handed_off_earlier_without_one_is_refused():
     session = _session("only finding")
     system = CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)
-    admit_session(session, system)
+    admission.hand_off(session, system)
 
     with pytest.raises(ValueError, match="no valid attestation"):
         admit_session(session, system, attestation_key=KEY)
 
 
-def test_without_a_key_the_same_forgery_is_admitted():
-    """A recorded gap, stated as an assertion: with no key a record planted in the Triad's name is held."""
+def test_a_forgery_with_no_handoff_beside_it_does_not_make_an_item_held():
+    """CCC's lookup, given the key, does not count the planted record: this is what the key is for."""
     session = _session("only finding")
     system = CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)
     _plant_forgery(system, session)
+    (candidate,) = session.candidates.all()
+    digest = text_digest(candidate.text)
 
-    assert [a.text for a in admit_session(session, system)] == ["only finding"]
+    assert admission.MachineRecords(system).status("triad42", candidate.candidate_id, digest) == "held"
+    assert admission.MachineRecords(system, attestation_key=KEY).status(
+        "triad42", candidate.candidate_id, digest) != "held"
 
 
-def test_only_no_key_at_all_means_doing_without_one():
-    """link hands CNS its name for "no key" only for None. A key goes through as it is, and an empty one is refused."""
-    assert admission.cns_key(KEY) is KEY
-    assert admission.cns_key(b"") == b""
-    assert admission.cns_key(None) is admission._NO_KEY
+@pytest.mark.parametrize("bad", [None, b"", b"k" * 15, "k" * 32, 32])
+def test_without_a_usable_key_every_way_in_is_refused_and_nothing_is_recorded(bad):
+    session = _session("only finding")
+    system = CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)
+    item = SourceItem("a1", "the config exposes a secret")
+    for call in (lambda: admit_session(session, system, attestation_key=bad),
+                 lambda: admit_session_with_receipts(session, system, attestation_key=bad),
+                 lambda: use_admitted(object(), system, attestation_key=bad),
+                 lambda: revoked([], system, attestation_key=bad),
+                 lambda: record_recurrence(session, system, attestation_key=bad),
+                 lambda: admit_items("scanner", [item], system, attestation_key=bad),
+                 lambda: record_items("scanner", [item], system, attestation_key=bad)):
+        with pytest.raises(ValueError, match="attestation_key"):
+            call()
+    assert not system.store.artifacts
 
-    with pytest.raises(ValueError):
-        admit_session(_session("only finding"), CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True),
-                      attestation_key=b"")
+
+@pytest.mark.parametrize("way_in", [admit_session, admit_session_with_receipts, use_admitted, revoked, record_recurrence,
+                                    admit_items, record_items])
+def test_leaving_the_key_out_is_an_error_and_not_a_default(way_in):
+    key = inspect.signature(way_in).parameters["attestation_key"]
+    assert key.kind is key.KEYWORD_ONLY and key.default is key.empty
 
 
 def test_erased_text_from_a_new_session_under_a_new_id_is_refused_too():
     """CCC-002: erasure follows the text, so a later review that produces the same words cannot bring them back."""
     first = _session("withdrawn finding")
     system = CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)
-    admitted = admit_session(first, system)
+    admitted = admit_session(first, system, attestation_key=KEY)
     system.erase(first.handed_off[admitted[0].candidate_id], actor=Actor.human(),
                  reason="withdrawn by the reviewer", authorization_basis="test")
 
     second = _session("withdrawn finding")
     assert [c.candidate_id for c in second.candidates.all()] != [c.candidate_id for c in first.candidates.all()]
     with pytest.raises(UnrecordedTriadOutput) as info:
-        admit_session(second, system)
+        admit_session(second, system, attestation_key=KEY)
 
     assert info.value.result.outcome is GateOutcome.TERMINAL_BREACH
     assert "erased" in info.value.result.reason
@@ -328,7 +350,7 @@ def test_a_session_is_admitted_on_a_ccc_built_with_a_real_permission_and_verifie
     system = CCCSystem(write_permission=write_permission, human_verifier=lambda request: False)
     session = _session("first finding", "second finding")
 
-    admitted = admit_session(session, system)
+    admitted = admit_session(session, system, attestation_key=KEY)
 
     assert len(admitted) == 2
     assert set(asked) == {"ingest"}

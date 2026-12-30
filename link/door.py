@@ -33,7 +33,7 @@ from cns_composition.ccc_admission import text_digest as _digest
 from cns_composition.resubmission import ResubmissionGuard
 from cns_composition.triad_admission import admit_candidates
 
-from link.admission import cns_key
+from link.admission import require_key
 
 __all__ = ["SourceItem", "UnrecordedOutput", "admit_items", "record_items"]
 
@@ -80,14 +80,16 @@ def _checked(source: str, ccc_system) -> None:
         raise TypeError(f"needs a ccc.CCCSystem; got {type(ccc_system).__name__}")
 
 
-def record_items(source, items, ccc_system, *, attestation_key=None):
+def record_items(source, items, ccc_system, *, attestation_key):
     """Record every item (surfaced and withheld) in CCC under the source's machine identity.
 
     Idempotent: an item already held in any state, erased included, is not recorded again. An item CCC refuses
     because its text matches something a human removed is not recorded either; a warning names it.
-    Returns candidate id to artifact id for the items recorded by this call.
+    Returns candidate id to artifact id for the items recorded by this call. Every record is stamped with
+    `attestation_key` (bytes, at least 16); ValueError without one.
     """
     _checked(source, ccc_system)
+    key = require_key(attestation_key)
     held = {
         (a.metadata or {}).get("candidate_id")
         for a in ccc_system.store.artifacts.values()
@@ -105,10 +107,8 @@ def record_items(source, items, ccc_system, *, attestation_key=None):
             "surfacing_status": "SURFACED" if item.surfaced else "NOT_SURFACED",
             "surfacing_reason": item.reason,
             "text_digest": digest,
+            "attestation": attest(key, source=source, candidate_id=item.candidate_id, text_digest=digest),
         }
-        if attestation_key is not None:
-            metadata["attestation"] = attest(
-                attestation_key, source=source, candidate_id=item.candidate_id, text_digest=digest)
         try:
             artifact = ccc_system.ingest(
                 item.text,
@@ -127,7 +127,7 @@ def record_items(source, items, ccc_system, *, attestation_key=None):
     return recorded
 
 
-def admit_items(source, items, ccc_system, *, attestation_key=None, guard=None):
+def admit_items(source, items, ccc_system, *, attestation_key, guard=None):
     """Record the items, then admit each surfaced one CNS's door lets through. Returns them in input order.
 
     Withheld items are recorded as an audit trail but never offered. Raises UnrecordedOutput on the first
@@ -148,7 +148,7 @@ def admit_items(source, items, ccc_system, *, attestation_key=None, guard=None):
             hand_off=hand_off,
             lookup=records,
             guard=guard if guard is not None else ResubmissionGuard(),
-            attestation_key=cns_key(attestation_key),
+            attestation_key=attestation_key,
             source=source,
         )
     except UnrecordedTriadOutput as refusal:

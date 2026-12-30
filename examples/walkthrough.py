@@ -1,4 +1,5 @@
 """A realistic walk through Link: one made-up billing service, several AI review sessions."""
+import secrets
 import time
 
 from ccc import Actor, CCCSystem, EpistemicStatus
@@ -16,6 +17,7 @@ from link.revocation import admit_session_with_receipts, revoked, use_admitted
 ccc = CCCSystem(text_matcher=TextMatcher(), private_source_markers=(),
                 allow_unguarded_writes=True, allow_unverified_humans=True)
 human = Actor.human()
+KEY = secrets.token_bytes(32)  # a demo key: a real one is kept, or the next run cannot vouch for this one's records
 
 
 def review(shown, withheld=()):
@@ -42,7 +44,7 @@ say("1. Three independent reviews, three different wordings")
 sessions = []
 for name, text, held in (("Mon", A, [FONT_WITHHELD]), ("Wed", B, []), ("Fri", C, [])):
     s = review([text], held)
-    new = record_recurrence(s, ccc)
+    new = record_recurrence(s, ccc, attestation_key=KEY)
     sessions.append(s)
     groups = ccc.recurring_groups()
     top = groups[0] if groups else None
@@ -53,14 +55,14 @@ print(f"Anything declared a MANDATE by the machine? {len(mandates)} (only a huma
 
 say("2. The same reviewer repeating itself word for word")
 echo = review([A])
-record_recurrence(echo, ccc)
+record_recurrence(echo, ccc, attestation_key=KEY)
 g = next(x for x in ccc.recurring_groups() if any(A in ccc.store.discoveries[d].conclusion for d in x.occurrences + x.duplicates))
 print(f"After an exact repeat: {g.occurrence_count} real sightings, {len(g.duplicates)} echo(es) kept but not counted")
 
 say("3. A finding the reviewer held back shows up later in someone else's review")
 time.sleep(0.05)
 later = review(["the invoice footer font is inconsistent across the PDF templates"])
-record_recurrence(later, ccc)
+record_recurrence(later, ccc, attestation_key=KEY)
 cal = reviewer_calibration(ccc)
 w, sh = cal[SurfacingStatus.NOT_SURFACED], cal[SurfacingStatus.SURFACED]
 print(f"Held back: {w.total}, later came back: {w.recurred}.  Shown: {sh.total}, later came back: {sh.recurred}")
@@ -68,24 +70,24 @@ print(f"Held back: {w.total}, later came back: {w.recurred}.  Shown: {sh.total},
 say("4. A person takes a finding back, and everyone who held it finds out")
 fresh = CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)
 s = review([B, "the retry timer is not reset after a restart"])
-receipts = admit_session_with_receipts(s, fresh)
-print(f"Admitted {len(receipts)} findings with receipts; any withdrawn? {len(revoked(receipts, fresh))}")
+receipts = admit_session_with_receipts(s, fresh, attestation_key=KEY)
+print(f"Admitted {len(receipts)} findings with receipts; any withdrawn? {len(revoked(receipts, fresh, attestation_key=KEY))}")
 art = next(a for a in fresh.store.artifacts.values() if a.content == B)
 fresh.erase(art.artifact_id, actor=human, reason="reviewer was wrong about this service", authorization_basis="demo")
-for r, why in revoked(receipts, fresh):
+for r, why in revoked(receipts, fresh, attestation_key=KEY):
     print(f"Now withdrawn: {r.output.text[:50]}...  ({why})")
 try:
-    use_admitted(receipts[0], fresh)
+    use_admitted(receipts[0], fresh, attestation_key=KEY)
 except UnrecordedTriadOutput:
     print("Using the withdrawn finding is refused. The other finding still works:",
-          use_admitted(receipts[1], fresh).text[:40] + "...")
+          use_admitted(receipts[1], fresh, attestation_key=KEY).text[:40] + "...")
 
 say("5. Another tool (a code scanner) gets the same rules, under its own name")
 items = [SourceItem("s1", "hard-coded API key in billing/config.py"),
          SourceItem("s2", "unused import in billing/util.py", surfaced=False, reason="below the severity bar")]
-print("Admitted:", [i.candidate_id for i in admit_items("scanner", items, fresh)], "(the held-back one is recorded but not offered)")
+print("Admitted:", [i.candidate_id for i in admit_items("scanner", items, fresh, attestation_key=KEY)], "(the held-back one is recorded but not offered)")
 try:
-    admit_items("triad42", items, fresh)
+    admit_items("triad42", items, fresh, attestation_key=KEY)
 except ValueError as e:
     print("Pretending to be the reviewer is refused:", str(e)[:70])
 

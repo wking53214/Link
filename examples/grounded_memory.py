@@ -1,3 +1,5 @@
+import secrets
+
 from ccc import Actor, CCCSystem, EpistemicStatus
 from triad42 import Label, LabeledItem, Session, Severity
 
@@ -8,6 +10,7 @@ ccc = CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)
 mem = GroundedMemory(ccc)
 person = Actor.human()
 names = {}
+KEY = secrets.token_bytes(32)  # a demo key: a real one is kept, or the next run cannot vouch for this one's records
 
 def show(title):
     print(f"\n--- {title}")
@@ -21,7 +24,7 @@ s = Session()
 rp = s.start_pass(LabeledItem("The checkout design.", Label.ASSUMPTION))
 f = rp.add_finding("deploy 41 doubled checkout latency", Severity.HIGH, scope="checkout")
 s.harvest(rp, surfaced_ids={f.finding_id})
-admit_session(s, ccc)
+admit_session(s, ccc, attestation_key=KEY)
 finding = next(iter(s.handed_off.values()))
 names[finding] = "reviewer finding"
 
