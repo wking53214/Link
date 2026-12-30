@@ -270,7 +270,7 @@ only, and absent for the rest of CNS.
   true before commit `520d20d`. Since 2026-12-30 the key is required. The key
   tests are the `test_with_a_key_*` and `test_without_a_usable_key_*` cases in `tests/test_admission.py`.
 
-CNS is pinned to the tag `v4.5.1` (`pyproject.toml`), whose wheel ships
+CNS is pinned to the tag `v5.0.0` (`pyproject.toml`), whose wheel ships
 `cns_composition` beside `cns`. A tag can be moved, unlike a commit; on
 2026-12-10 `v4.4.0` resolved to `3c33217`.
 
@@ -288,7 +288,7 @@ pip install -e ".[dev]"
 
 - CCC: main, `e5deacb` (the pin is held by `tests/test_pins.py`)
 - Triad-42: main, `7a5618d`
-- CNS: tag `v4.5.1`, commit `37e336a`
+- CNS: tag `v5.0.0`, commit `728eda6`
 - CCCb (the `match` extra only): `8e3c779`
 
 ## Tests and maturity
