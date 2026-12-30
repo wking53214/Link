@@ -33,6 +33,8 @@ from cns_composition.ccc_admission import text_digest as _digest
 from cns_composition.resubmission import ResubmissionGuard
 from cns_composition.triad_admission import admit_candidates
 
+from link.admission import cns_key
+
 __all__ = ["SourceItem", "UnrecordedOutput", "admit_items", "record_items"]
 
 
@@ -146,7 +148,7 @@ def admit_items(source, items, ccc_system, *, attestation_key=None, guard=None):
             hand_off=hand_off,
             lookup=records,
             guard=guard if guard is not None else ResubmissionGuard(),
-            attestation_key=attestation_key,
+            attestation_key=cns_key(attestation_key),
             source=source,
         )
     except UnrecordedTriadOutput as refusal:
