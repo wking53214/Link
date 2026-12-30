@@ -14,7 +14,7 @@ authors = [{ name = "William N. King" }]
 dependencies = [
     "cognitive-continuity-constitution @ git+https://github.com/wking53214/CCC@e5deacb12230d094d31773991c4fe6315cf141fc",
     "triad42 @ git+https://github.com/wking53214/Triad-42.git@7a5618d637ce3ec2a221874a75a6ee2d839a5747",
-    "cns @ git+https://github.com/wking53214/CNS.git@v4.5.1",
+    "cns @ git+https://github.com/wking53214/CNS.git@v5.0.0",
 ]
 
 [project.optional-dependencies]
