@@ -262,6 +262,17 @@ def test_without_a_key_the_same_forgery_is_admitted():
     assert [a.text for a in admit_session(session, system)] == ["only finding"]
 
 
+def test_only_no_key_at_all_means_doing_without_one():
+    """link hands CNS its name for "no key" only for None. A key goes through as it is, and an empty one is refused."""
+    assert admission.cns_key(KEY) is KEY
+    assert admission.cns_key(b"") == b""
+    assert admission.cns_key(None) is admission._NO_KEY
+
+    with pytest.raises(ValueError):
+        admit_session(_session("only finding"), CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True),
+                      attestation_key=b"")
+
+
 def test_erased_text_from_a_new_session_under_a_new_id_is_refused_too():
     """CCC-002: erasure follows the text, so a later review that produces the same words cannot bring them back."""
     first = _session("withdrawn finding")

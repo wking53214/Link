@@ -17,7 +17,7 @@ from cns_composition.resubmission import ResubmissionGuard
 from cns_composition.triad_admission import AdmissionReceipt, admit_with_receipts, recheck, use
 from triad42.ccc_handoff import hand_off
 
-from link.admission import surfaced_candidates
+from link.admission import cns_key, surfaced_candidates
 
 __all__ = ["admit_session_with_receipts", "revoked", "use_admitted"]
 
@@ -44,14 +44,14 @@ def admit_session_with_receipts(session, ccc_system, guard=None, *, attestation_
         hand_off=handoff,
         lookup=MachineRecords(ccc_system, attestation_key=attestation_key),
         guard=guard if guard is not None else ResubmissionGuard(),
-        attestation_key=attestation_key,
+        attestation_key=cns_key(attestation_key),
     )
 
 
 def use_admitted(receipt, ccc_system, *, attestation_key=None):
     """The admitted item, only if CCC still holds it now. Raises UnrecordedTriadOutput otherwise."""
     lookup = MachineRecords(_system(ccc_system), attestation_key=attestation_key)
-    return use(receipt, lookup, attestation_key=attestation_key)
+    return use(receipt, lookup, attestation_key=cns_key(attestation_key))
 
 
 def revoked(receipts, ccc_system, *, attestation_key=None):
@@ -61,7 +61,7 @@ def revoked(receipts, ccc_system, *, attestation_key=None):
     for receipt in receipts:
         if not isinstance(receipt, AdmissionReceipt):
             raise TypeError(f"revoked takes AdmissionReceipts; got {type(receipt).__name__}")
-        result = recheck(receipt, lookup, attestation_key=attestation_key)
+        result = recheck(receipt, lookup, attestation_key=cns_key(attestation_key))
         if result.outcome is not GateOutcome.PASS:
             out.append((receipt, result.reason))
     return out

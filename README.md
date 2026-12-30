@@ -245,7 +245,7 @@ only, and absent for the rest of CNS.
 
 - Implemented: link imports and calls the composition admission door.
   `link/admission.py:21-23` imports `TriadOutput`, `ResubmissionGuard` and
-  `admit_candidates` from `cns_composition`; `link/admission.py:78-84` calls
+  `admit_candidates` from `cns_composition`; `link/admission.py:88-94` calls
   `admit_candidates`, which builds the CNS gate and returns on PASS, hands off
   again on RETRY and raises on anything else. `tests/test_admission.py:11-13`
   imports `cns.gate.GateOutcome` and the composition gate name and exception,
@@ -255,7 +255,7 @@ only, and absent for the rest of CNS.
   from `cns_interop`, and does not use the CNS evidence-spine chain
   (`chains/evidence_spine.py`).
 - Since 2026-11-15 link passes `attestation_key` to CNS's door as well as to
-  the `MachineRecords` lookup (`link/admission.py:78-84`), and the door checks
+  the `MachineRecords` lookup (`link/admission.py:88-94`), and the door checks
   the stamp itself, so a lookup that only answers "held" is refused
   (`test_with_a_key_cnss_door_checks_the_stamp_itself_and_a_lookup_that_only_says_held_is_refused`).
   An earlier version of this bullet said the key was not forwarded; that was
@@ -318,7 +318,8 @@ Limitations:
   caller's process against an in-memory or caller-supplied `CCCSystem`.
 - Admission is only as strong as CCC's record. Without `attestation_key` a
   record forged in the Triad's name is admitted
-  (`test_without_a_key_the_same_forgery_is_admitted`).
+  (`test_without_a_key_the_same_forgery_is_admitted`). CNS 5.0.0 refuses a missing key unless the caller names
+  that choice; link names it for a caller that gives none, so this gap is the same under either CNS.
 - The caller supplies and protects the key; link does not generate, store or
   rotate one.
 - The retry cap and refusal rules belong to `cns_composition`, and a change

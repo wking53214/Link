@@ -22,7 +22,17 @@ from cns_composition.ccc_admission import TriadOutput
 from cns_composition.resubmission import ResubmissionGuard
 from cns_composition.triad_admission import admit_candidates
 
+try:  # from CNS 5.0.0 "no key" has to be said by name; before that, None said it
+    from cns_composition.ccc_admission import ACCEPT_UNVERIFIED_RECORD_KEEPER as _NO_KEY
+except ImportError:
+    _NO_KEY = None
+
 __all__ = ["admit_session"]
+
+
+def cns_key(attestation_key):
+    """What CNS's door is given for the caller's key: the key, or CNS's name for doing without one when it is None."""
+    return _NO_KEY if attestation_key is None else attestation_key
 
 
 def surfaced_candidates(session):
@@ -80,5 +90,5 @@ def admit_session(session, ccc_system, guard=None, *, attestation_key=None):
         hand_off=handoff,
         lookup=MachineRecords(ccc_system, attestation_key=attestation_key),
         guard=guard if guard is not None else ResubmissionGuard(),
-        attestation_key=attestation_key,
+        attestation_key=cns_key(attestation_key),
     )
