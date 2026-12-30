@@ -48,17 +48,24 @@ candidate is already held. Then, for each surfaced candidate, in order:
 The admitted candidates come back in session order. A refusal raises
 `UnrecordedTriadOutput` (from `cns_composition`).
 
-Optionally, `attestation_key` (bytes, at least 16, supplied by the caller)
+`attestation_key` (bytes, at least 16, supplied by the caller) is required: every
+function that records or admits refuses to run without it, before anything is recorded. It
 makes the handoff stamp each record and makes CCC's lookup count only stamped
 records, so a record someone else wrote in the Triad's name is not admitted.
-Without a key the answer is as unauthenticated as the underlying records. link
-never holds or defaults a key.
+link never holds or defaults a key.
+
+Records made before the key was required, without one, carry no stamp and are not admitted. A
+Triad-42 session handed off that way is refused, and so is a `link.door` item under its old id.
+Run the review again, or hand the item in under a new id, to record it with a stamp. Keep the
+key: with a different one the records made under it are refused the same way.
 
 ## Quick start
 
 After `pip install -e ".[dev]"` (see "Setup"), one review session through `admit_session` (run on 2026-12-09 at `7a03555`, Python 3.13):
 
 ```python
+import secrets
+
 from ccc import CCCSystem
 from cccb import TextMatcher
 from triad42 import Label, LabeledItem, Session, Severity
@@ -75,7 +82,8 @@ shown = review_pass.add_finding("billing retries failed charges without a limit"
 review_pass.add_finding("the invoice footer font is inconsistent", Severity.LOW, scope="billing")
 session.harvest(review_pass, surfaced_ids={shown.finding_id})
 
-admitted = admit_session(session, ccc)
+key = secrets.token_bytes(32)  # an application keeps its key and uses the same one every time
+admitted = admit_session(session, ccc, attestation_key=key)
 print([(item.candidate_id, item.text) for item in admitted])
 # [('<candidate id>', 'billing retries failed charges without a limit')]
 ```
@@ -107,7 +115,7 @@ installed (the optional imports between them are listed at the top).
 
 | | |
 |---|---|
-| In | a `triad42.Session`, a `ccc.CCCSystem`, optionally a `ResubmissionGuard` and an `attestation_key` |
+| In | a `triad42.Session`, a `ccc.CCCSystem`, an `attestation_key`, optionally a `ResubmissionGuard` |
 | Out | a list of `TriadOutput` (candidate id and text) in session order, or an exception |
 | Side effect | the CCC handoff, which records the session's candidates (surfaced and withheld) in the supplied `CCCSystem` |
 
@@ -115,9 +123,9 @@ installed (the optional imports between them are listed at the top).
 exactly SURFACED), the ordering (hand off first, admit in session order), and the
 wiring of the three libraries.
 
-**Authority matrix.** Mostly wiring, with a few rules of its own. The admission decision and the record belong to `cns_composition` and CCC. link's own rules are the ones under "Owns" above, plus two more: the door refuses the source name `triad42`, and `MemoryGate.require_premises` accepts a claim as a premise only when a human holds it at EVIDENCE or HISTORICAL_RECORD. It enforces at its own exits only, by raising (`UnrecordedTriadOutput`, `UnrecordedOutput`, `LaunderingRefused`, `TypeError`, `ValueError`); nothing stops a caller that ignores the exception. `reviewer_calibration` evaluates the record by counting, read-only. link authenticates no one: an `attestation_key` is the caller's, and link passes it to Triad-42's handoff, CCC's lookup and CNS's door. It issues no permission and writes no evidence of its own beyond the records it asks CCC to hold; receipts are CNS's. **Fail behavior.** Closed: an item CCC does not hold is refused, and the retry cap belongs to the gate. Without `attestation_key` a record forged in the Triad's name is admitted (stated under Limitations).
+**Authority matrix.** Mostly wiring, with a few rules of its own. The admission decision and the record belong to `cns_composition` and CCC. link's own rules are the ones under "Owns" above, plus two more: the door refuses the source name `triad42`, and `MemoryGate.require_premises` accepts a claim as a premise only when a human holds it at EVIDENCE or HISTORICAL_RECORD. It enforces at its own exits only, by raising (`UnrecordedTriadOutput`, `UnrecordedOutput`, `LaunderingRefused`, `TypeError`, `ValueError`); nothing stops a caller that ignores the exception. `reviewer_calibration` evaluates the record by counting, read-only. link authenticates no one: the `attestation_key` is the caller's, and link requires it and passes it to Triad-42's handoff, CCC's lookup and CNS's door. It issues no permission and writes no evidence of its own beyond the records it asks CCC to hold; receipts are CNS's. **Fail behavior.** Closed: an item CCC does not hold is refused, and the retry cap belongs to the gate. Without a usable `attestation_key` nothing is recorded or admitted.
 
-**Trust assumptions.** "Human" here means whatever the caller's `CCCSystem` accepts as human. CCC asks its `human_verifier`, when one is given, before every human-only operation (promotion, erasure and the rest); a system built with no `human_verifier`, which CCC allows only with `allow_unverified_humans=True`, lets every human-only operation go straight through, so any caller can act as the human. The human-only rules above (premises, grounded roots, erasure) are only as strong as that configuration. Writes work the same way with `write_permission` and `allow_unguarded_writes=True`. The key, when there is one, is the caller's. The Quick start, the examples and nearly all of the tests build CCC with both flags on (see "Tests and maturity").
+**Trust assumptions.** "Human" here means whatever the caller's `CCCSystem` accepts as human. CCC asks its `human_verifier`, when one is given, before every human-only operation (promotion, erasure and the rest); a system built with no `human_verifier`, which CCC allows only with `allow_unverified_humans=True`, lets every human-only operation go straight through, so any caller can act as the human. The human-only rules above (premises, grounded roots, erasure) are only as strong as that configuration. Writes work the same way with `write_permission` and `allow_unguarded_writes=True`. The key is the caller's. The Quick start, the examples and nearly all of the tests build CCC with both flags on (see "Tests and maturity").
 
 **Does not own.** Whether a candidate is true or any good (Triad-42's review is
 advisory and link does not judge it). What CCC holds, who originated it, and
@@ -245,9 +253,9 @@ only, and absent for the rest of CNS.
 
 - Implemented: link imports and calls the composition admission door.
   `link/admission.py:21-23` imports `TriadOutput`, `ResubmissionGuard` and
-  `admit_candidates` from `cns_composition`; `link/admission.py:88-94` calls
+  `admit_candidates` from `cns_composition`; `link/admission.py:84-90` calls
   `admit_candidates`, which builds the CNS gate and returns on PASS, hands off
-  again on RETRY and raises on anything else. `tests/test_admission.py:11-13`
+  again on RETRY and raises on anything else. `tests/test_admission.py:13-15`
   imports `cns.gate.GateOutcome` and the composition gate name and exception,
   and the tests run the real door.
 - Absent: no import of `cns_interop` anywhere in link. link does not send or
@@ -255,12 +263,12 @@ only, and absent for the rest of CNS.
   from `cns_interop`, and does not use the CNS evidence-spine chain
   (`chains/evidence_spine.py`).
 - Since 2026-11-15 link passes `attestation_key` to CNS's door as well as to
-  the `MachineRecords` lookup (`link/admission.py:88-94`), and the door checks
+  the `MachineRecords` lookup (`link/admission.py:84-90`), and the door checks
   the stamp itself, so a lookup that only answers "held" is refused
   (`test_with_a_key_cnss_door_checks_the_stamp_itself_and_a_lookup_that_only_says_held_is_refused`).
   An earlier version of this bullet said the key was not forwarded; that was
-  true before commit `520d20d`. The key tests are the `test_with_a_key_*` and
-  `test_without_a_key_*` cases in `tests/test_admission.py`.
+  true before commit `520d20d`. Since 2026-12-30 the key is required. The key
+  tests are the `test_with_a_key_*` and `test_without_a_usable_key_*` cases in `tests/test_admission.py`.
 
 CNS is pinned to the tag `v4.5.1` (`pyproject.toml`), whose wheel ships
 `cns_composition` beside `cns`. A tag can be moved, unlike a commit; on
@@ -316,10 +324,7 @@ Limitations:
   `reviewer_calibration`, `admit_session_with_receipts`, `use_admitted`, `revoked`, `admit_items`, `record_items`,
   `MemoryGate`, `GroundedMemory` and `AgentView`. It runs inside the
   caller's process against an in-memory or caller-supplied `CCCSystem`.
-- Admission is only as strong as CCC's record. Without `attestation_key` a
-  record forged in the Triad's name is admitted
-  (`test_without_a_key_the_same_forgery_is_admitted`). CNS 5.0.0 refuses a missing key unless the caller names
-  that choice; link names it for a caller that gives none, so this gap is the same under either CNS.
+- Admission is only as strong as the key: whoever holds `attestation_key` can write a record that is admitted.
 - The caller supplies and protects the key; link does not generate, store or
   rotate one.
 - The retry cap and refusal rules belong to `cns_composition`, and a change

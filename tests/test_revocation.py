@@ -27,24 +27,24 @@ def _erase_first(session, system):
 
 def test_receipts_are_returned_in_session_order_and_usable():
     session, system = _session("first", "second"), CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)
-    receipts = admit_session_with_receipts(session, system)
+    receipts = admit_session_with_receipts(session, system, attestation_key=KEY)
     assert [r.output.text for r in receipts] == ["first", "second"]
-    assert [use_admitted(r, system).text for r in receipts] == ["first", "second"]
-    assert revoked(receipts, system) == []
+    assert [use_admitted(r, system, attestation_key=KEY).text for r in receipts] == ["first", "second"]
+    assert revoked(receipts, system, attestation_key=KEY) == []
 
 
 def test_an_erasure_after_admission_stops_use_and_is_listed():
     session, system = _session("keep", "withdraw"), CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True)
-    receipts = admit_session_with_receipts(session, system)
+    receipts = admit_session_with_receipts(session, system, attestation_key=KEY)
     erased = next(a for a in system.store.artifacts.values() if a.content == "withdraw")
     system.erase(erased.artifact_id, actor=Actor.human(), reason="withdrawn", authorization_basis="test")
 
-    gone = revoked(receipts, system)
+    gone = revoked(receipts, system, attestation_key=KEY)
     assert [r.output.text for r, _ in gone] == ["withdraw"]
     assert "erased" in gone[0][1]
     with pytest.raises(UnrecordedTriadOutput):
-        use_admitted(receipts[1], system)
-    assert use_admitted(receipts[0], system).text == "keep"
+        use_admitted(receipts[1], system, attestation_key=KEY)
+    assert use_admitted(receipts[0], system, attestation_key=KEY).text == "keep"
 
 
 def test_it_works_with_an_attestation_key():
@@ -57,6 +57,6 @@ def test_it_works_with_an_attestation_key():
 
 def test_a_forged_receipt_is_not_accepted():
     with pytest.raises(TypeError):
-        revoked(["not a receipt"], CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True))
+        revoked(["not a receipt"], CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True), attestation_key=KEY)
     with pytest.raises(TypeError):
-        use_admitted(object(), CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True))
+        use_admitted(object(), CCCSystem(allow_unguarded_writes=True, allow_unverified_humans=True), attestation_key=KEY)

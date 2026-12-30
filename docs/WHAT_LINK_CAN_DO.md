@@ -65,8 +65,8 @@ and erasure reaching downstream copies ([Gravitee](https://www.gravitee.io/corpu
   copied the text keeps the copy. Some privacy rules call that not erasure.
 - **The reviewer scorecard is slow on big stores** and only sees repeats that read
   as similar text.
-- **No key means no proof of who wrote a record.** With a key, forged records are
-  refused. Without one, they are not.
+- **The key is the proof of who wrote a record.** Forged records are refused, and Link
+  does not run without a key. Whoever holds the key can still write a record that counts.
 - **The memory gate cannot stop a model that ignores its label.** It labels and
   refuses; it does not judge truth. "A person adopted it" does not mean "it is correct".
 - **One small stretch:** a review finding is handed to CCC marked "verified" only to

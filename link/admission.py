@@ -22,17 +22,15 @@ from cns_composition.ccc_admission import TriadOutput
 from cns_composition.resubmission import ResubmissionGuard
 from cns_composition.triad_admission import admit_candidates
 
-try:  # from CNS 5.0.0 "no key" has to be said by name; before that, None said it
-    from cns_composition.ccc_admission import ACCEPT_UNVERIFIED_RECORD_KEEPER as _NO_KEY
-except ImportError:
-    _NO_KEY = None
-
 __all__ = ["admit_session"]
 
 
-def cns_key(attestation_key):
-    """What CNS's door is given for the caller's key: the key, or CNS's name for doing without one when it is None."""
-    return _NO_KEY if attestation_key is None else attestation_key
+def require_key(attestation_key):
+    """The caller's key as bytes, or ValueError. link never admits on an unstamped record, so there is no "no key"."""
+    if not isinstance(attestation_key, (bytes, bytearray)) or len(attestation_key) < 16:
+        raise ValueError("attestation_key must be at least 16 bytes: without it a record anyone wrote in the source's "
+                         "name would be admitted, so link refuses to run")
+    return bytes(attestation_key)
 
 
 def surfaced_candidates(session):
@@ -44,7 +42,7 @@ def surfaced_candidates(session):
     ]
 
 
-def admit_session(session, ccc_system, guard=None, *, attestation_key=None):
+def admit_session(session, ccc_system, guard=None, *, attestation_key):
     """Admit every candidate in a Triad-42 session for use inside CNS.
 
     Each candidate is recorded in CCC if it is not there yet, then checked
@@ -61,26 +59,24 @@ def admit_session(session, ccc_system, guard=None, *, attestation_key=None):
     ValueError when the session has passes that were never harvested, because
     their output would be missing from CCC.
 
-    With `attestation_key` (bytes, at least 16, supplied by the caller), the
+    `attestation_key` (bytes, at least 16, supplied by the caller) is required;
+    ValueError without one, before anything is recorded. With it the
     handoff stamps each record and CCC's lookup counts only stamped ones, so a
     record anyone else wrote in the Triad's name is never admitted. A session
     that already has an unstamped record in `ccc_system` is refused with
     ValueError. The key also goes to CNS's door, which checks the stamp itself
-    rather than take CCC's lookup at its word. Without a key the answer is as
-    unauthenticated as before.
+    rather than take CCC's lookup at its word.
     """
     if not isinstance(ccc_system, CCCSystem):
         raise TypeError(
             "admit_session needs a ccc.CCCSystem to record and check against; "
             f"got {type(ccc_system).__name__}"
         )
+    key = require_key(attestation_key)
     candidates = surfaced_candidates(session)
 
     def handoff():
-        if attestation_key is None:
-            hand_off(session, ccc_system)
-        else:
-            hand_off(session, ccc_system, attestation_key=attestation_key)
+        hand_off(session, ccc_system, attestation_key=key)
 
     # Hand off first, even when every candidate is already held, so an
     # unharvested pass is refused on every run. hand_off is idempotent.
@@ -88,7 +84,7 @@ def admit_session(session, ccc_system, guard=None, *, attestation_key=None):
     return admit_candidates(
         candidates,
         hand_off=handoff,
-        lookup=MachineRecords(ccc_system, attestation_key=attestation_key),
+        lookup=MachineRecords(ccc_system, attestation_key=key),
         guard=guard if guard is not None else ResubmissionGuard(),
-        attestation_key=cns_key(attestation_key),
+        attestation_key=key,
     )

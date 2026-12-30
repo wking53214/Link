@@ -38,7 +38,7 @@ class _Finding:
     event_end_date: str
 
 
-def record_recurrence(session, ccc_system, guard=None, *, attestation_key=None):
+def record_recurrence(session, ccc_system, guard=None, *, attestation_key):
     """Admit a session, then feed its admitted findings to CCC's recurrence ladder.
 
     Returns the discovery ids recorded by this call (empty on a repeat call).
