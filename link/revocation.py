@@ -14,7 +14,12 @@ from ccc import CCCSystem
 from ccc.record_status import MachineRecords
 from cns.gate import GateOutcome
 from cns_composition.resubmission import ResubmissionGuard
-from cns_composition.triad_admission import AdmissionReceipt, admit_with_receipts, recheck, use
+from cns_composition.triad_admission import (
+    AdmissionReceipt,
+    admit_with_receipts,
+    recheck,
+    use,
+)
 from triad42.ccc_handoff import hand_off
 
 from link.admission import require_key, surfaced_candidates
